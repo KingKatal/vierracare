@@ -25,7 +25,7 @@ export default {
   phoneHref: '+14038779886',        // digits only, with country code
   whatsapp: '14038779886',          // digits only, no "+"; leave '' to hide WhatsApp button
   email: 'hello@vierracare.com',      // ⚠ CONFIRM
-  address: 'Your street address, City', // ⚠ CONFIRM
+  address: '131 Inglewood Drive, Red Deer, AB T4R 0A5',
   serviceArea: 'Home visits across your city and surrounding areas', // ⚠ CONFIRM
   hours: 'Mon – Sun · Care available around the clock by arrangement', // ⚠ CONFIRM
 

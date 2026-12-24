@@ -9,10 +9,7 @@ export default {
   short: 'Vierra',
   tagline: 'Care that feels like home.',
   motto: 'Compassionate Care. Dignified Living. Peace of Mind.',
-  founder: 'Agatha Gondwe, RN',
-  founderRole: 'Founder & Owner',
-
-  // SITE_URL wins. Otherwise use Netlify's production URL, then localhost.
+  // SITE_URL wins. Otherwise use Vercel's production/preview URL, then localhost.
   url: (() => {
     const raw = process.env.SITE_URL
       || process.env.URL
@@ -24,7 +21,7 @@ export default {
   phone: '+1 (403) 877-9886',       // shown on site, used for tap-to-call
   phoneHref: '+14038779886',        // digits only, with country code
   whatsapp: '14038779886',          // digits only, no "+"; leave '' to hide WhatsApp button
-  email: 'hello@vierracare.com',      // ⚠ CONFIRM
+  email: 'info@vierracare.ca',
   address: '131 Inglewood Drive, Red Deer, AB T4R 0A5',
   serviceArea: 'Home visits across your city and surrounding areas', // ⚠ CONFIRM
   hours: 'Mon – Sun · Care available around the clock by arrangement', // ⚠ CONFIRM

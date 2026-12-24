@@ -9,7 +9,7 @@ const read = f => fs.readFileSync(path.join(V, f), 'utf8');
 
 export const PAGES = {
   '/':               { file: 'home',     title: 'Compassionate Home Care & Nursing',      desc: 'Vierra Care Services provides registered nurses, health care aides and caring companions to look after seniors and families in the comfort of home.', nav: 'home' },
-  '/about':          { file: 'about',    title: 'About Us',                                desc: 'Meet Vierra Care Services — a nurse-led home care team founded by Agatha Gondwe, RN, built on compassion, dignity and peace of mind.', nav: 'about' },
+  '/about':          { file: 'about',    title: 'About Us',                                desc: 'Learn about Vierra Care Services — professional in-home care built on compassion, dignity and peace of mind.', nav: 'about' },
   '/services':       { file: 'services', title: 'Our Care Services',                       desc: 'Nursing care, personal support, companionship, respite and post-hospital transition care delivered at home by Vierra Care Services.', nav: 'services' },
   '/request-care':   { file: 'request',  title: 'Request Care',                            desc: 'Tell us about the care you need. Our team will respond personally to arrange a free, no-obligation conversation.', nav: 'request' },
   '/careers':        { file: 'careers',  title: 'Careers — Join Our Care Team',            desc: 'Nurses, health care aides and caregivers: join a team that puts compassion first. Apply to Vierra Care Services.', nav: 'careers' },

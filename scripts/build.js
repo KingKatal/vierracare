@@ -1,5 +1,4 @@
 // Pre-renders every page into dist/ alongside the static assets in public/.
-// Netlify serves dist/ from its CDN; /api/* is handled by Netlify Functions.
 import fs from 'node:fs';
 import path from 'node:path';
 import site from '../config/site.js';

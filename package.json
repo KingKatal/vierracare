@@ -1,7 +1,7 @@
 {
   "name": "vierra-care-website",
   "version": "1.0.0",
-  "description": "Vierra Care Services — static site + Netlify Functions + Netlify Database",
+  "description": "Vierra Care Services website and Node.js backend",
   "type": "module",
   "engines": {
     "node": "22.x"
@@ -9,18 +9,13 @@
   "scripts": {
     "build": "node scripts/build.js",
     "start": "node server/index.js",
-    "dev": "netlify dev",
-    "db:generate": "drizzle-kit generate"
+    "dev": "node --watch server/index.js",
+    "test": "node --test"
   },
   "license": "UNLICENSED",
   "private": true,
   "dependencies": {
-    "@netlify/database": "^2.0.1",
-    "drizzle-orm": "^1.0.0-beta.22",
+    "mysql2": "^3.27.0",
     "nodemailer": "^10.2.1"
-  },
-  "devDependencies": {
-    "@netlify/functions": "^6.0.3",
-    "drizzle-kit": "^1.0.0-beta.22"
   }
 }

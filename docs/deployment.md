@@ -10,37 +10,71 @@ The published site is **https://vierracare.ca**, hosted on GoDaddy Node.js Hosti
 - **Build command:** `npm run build`
 - **Start command:** `npm start`
 - **Startup file (if the panel asks for one):** `server/index.js`
-- **Production site URL during build:** `SITE_URL=https://vierracare.ca`
+- **Production site URL:** `SITE_URL=https://vierracare.ca`
 
-`npm start` runs the Node HTTP server. It listens on the `PORT` environment variable supplied by GoDaddy (falling back to `3000` for local use) and serves the files generated in `dist/`. Run the build before starting the server.
+`npm start` runs the Node HTTP server. It listens on the `PORT` environment variable supplied by GoDaddy (falling back to `3000` locally), serves generated files from `dist/`, and routes `/api/*` requests to the application backend.
+
+### Required GoDaddy environment variables
+
+Create a MySQL database and user in GoDaddy, then set the connection values shown by GoDaddy:
+
+| Variable | Required | Purpose |
+| --- | --- | --- |
+| `DB_HOST` | Yes | MySQL server hostname |
+| `DB_PORT` | No | MySQL port; defaults to `3306` |
+| `DB_NAME` | Yes | Database name |
+| `DB_USER` | Yes | Database user |
+| `DB_PASSWORD` | Yes | Database password |
+| `ADMIN_USER` | No | Admin username; defaults to `admin` |
+| `ADMIN_PASSWORD` | Yes | Admin inbox password, at least 12 characters |
+| `SESSION_SECRET` | Yes | Random key of at least 32 bytes used to sign admin sessions |
+| `SITE_URL` | Recommended | `https://vierracare.ca`, used in canonical URLs and sitemap |
+
+Generate a session secret locally with:
+
+```bash
+node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
+```
+
+Do not commit passwords or secrets. Add them only in GoDaddy's private application environment settings.
+
+### Optional email notifications
+
+Set these GoDaddy environment variables to send notifications when forms are submitted:
+
+- `SMTP_HOST`, `SMTP_PORT` (defaults to `587`), `SMTP_SECURE` (`true` or `false`)
+- `SMTP_USER` and `SMTP_PASS` when the SMTP server requires authentication
+- `MAIL_FROM` and `NOTIFY_TO` to set sender and notification recipient
+
+SMTP is optional. Form submissions are saved to MySQL even when SMTP is not configured.
+
+### What happens on startup
+
+The app validates its admin settings, connects to MySQL, and creates the `inquiries` table if it does not exist. The database user therefore needs permission to create tables. If database configuration or connection fails, startup fails and the error is logged rather than presenting a healthy site with non-working submissions. Form endpoints validate their input and rate limit submissions; the in-memory rate limit resets on app restart. Admin routes require a signed, secure, same-site session cookie.
 
 ### Deployment checklist
 
-1. Deploy the intended GitHub branch or commit to GoDaddy.
-2. Set Node.js to version 22.
-3. Configure the build command as `npm run build`.
-4. Configure the start command as `npm start`, or the startup file as `server/index.js`.
-5. Set `SITE_URL` to `https://vierracare.ca` for the build environment.
+1. Create a GoDaddy MySQL database and database user.
+2. Deploy the intended GitHub branch or commit to GoDaddy.
+3. Select Node.js 22.
+4. Configure `npm run build` and `npm start` (or `server/index.js` as the startup file).
+5. Add the required GoDaddy environment variables above; set `SITE_URL=https://vierracare.ca`.
 6. Rebuild and restart the Node application.
 7. Check the home page and clean routes such as `/about`, `/contact`, and `/privacy`.
+8. Test Contact Us, Request Care, and Careers submissions, then sign in at `/admin` and verify the inbox.
 
 ### Troubleshooting
 
-- **Gateway error or unreachable preview:** confirm GoDaddy is using `npm start` or `server/index.js`, the install/build completed, and the application starts listening on GoDaddy's assigned `PORT`.
-- **Missing or stale pages:** rebuild after deployment so `dist/` matches the checked-out source.
+- **Gateway error or unreachable site:** confirm GoDaddy is using `npm start` or `server/index.js`, the install/build completed, and the process listens on GoDaddy's assigned `PORT`.
+- **App exits during startup:** check GoDaddy's application logs for missing database/admin environment variables, incorrect database credentials, or database access restrictions.
+- **Form submissions fail:** verify the MySQL credentials, table creation permissions, and GoDaddy app logs. Check `SMTP_*` separately if the submission saves but email does not arrive.
+- **Missing or stale pages:** rebuild after deployment so `dist/` matches the deployed source.
 - **Wrong canonical links or sitemap host:** set `SITE_URL=https://vierracare.ca` in the build environment and rebuild.
-- **Form or admin API unavailable:** this server only hosts the pages and static files. `/api/*` remains dependent on the legacy Netlify Functions/Database backend and responds with service unavailable on GoDaddy.
 
 ## Vercel previews
 
-Vercel is retained for preview/testing and is configured in the repository's `vercel.json` to run `npm run build` and publish `dist/`. This configuration is separate from the GoDaddy production deployment.
+Vercel remains configured for preview/testing in `vercel.json`; it runs `npm run build` and publishes `dist/`. Production hosting and the MySQL-backed API run on GoDaddy.
 
-## Local verification
+## Existing inquiry data
 
-```bash
-npm install
-SITE_URL=https://vierracare.ca npm run build
-npm start
-```
-
-The build output is written to `dist/`. The Node server uses the runtime `PORT` value supplied by the environment.
+The GoDaddy MySQL database starts with an empty inbox. Records in the former Netlify Database are not migrated automatically. Export and securely retain any records that are still needed before retiring or deleting the old Netlify database.

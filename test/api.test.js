@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { Readable } from 'node:stream';
 import test from 'node:test';
 import { handleApiRequest } from '../server/api.js';
+import { poolConfig } from '../server/store.js';
 
 function request({ method = 'POST', url, body, headers = {}, ip = '127.0.0.1' }) {
   const req = Readable.from(body === undefined ? [] : [JSON.stringify(body)]);
@@ -245,3 +246,23 @@ async function handleCsv(deps) {
   }), res, deps);
   return { status: res.status, headers: res.headers, body: res.body };
 }
+
+test('database connections use certificate-validated TLS by default', () => {
+  const config = poolConfig({
+    DB_HOST: 'mysql.example',
+    DB_NAME: 'vierra',
+    DB_USER: 'vierra_app',
+    DB_PASSWORD: 'test-password'
+  });
+  assert.equal(config.ssl.rejectUnauthorized, true);
+  assert.equal(config.port, 3306);
+
+  const withCa = poolConfig({
+    DB_HOST: 'mysql.example',
+    DB_NAME: 'vierra',
+    DB_USER: 'vierra_app',
+    DB_PASSWORD: 'test-password',
+    DB_SSL_CA: 'test-ca'
+  });
+  assert.equal(withCa.ssl.ca, 'test-ca');
+});

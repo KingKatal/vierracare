@@ -16,7 +16,7 @@ The published site is **https://vierracare.ca**, hosted on GoDaddy Node.js Hosti
 
 ### Required GoDaddy environment variables
 
-Create a MySQL database and user in GoDaddy, then set the connection values shown by GoDaddy:
+Attach the GoDaddy Hosted Database to the app. GoDaddy automatically injects its `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, and `DB_PASSWORD` values into the app; do not copy credentials into source or commit them.
 
 | Variable | Required | Purpose |
 | --- | --- | --- |
@@ -25,6 +25,8 @@ Create a MySQL database and user in GoDaddy, then set the connection values show
 | `DB_NAME` | Yes | Database name |
 | `DB_USER` | Yes | Database user |
 | `DB_PASSWORD` | Yes | Database password |
+| `DB_SSL` | No | TLS is enabled by default; set `false` only if GoDaddy confirms the connection is private and does not support TLS |
+| `DB_SSL_CA` | No | Optional provider CA certificate when required for TLS verification |
 | `ADMIN_USER` | No | Admin username; defaults to `admin` |
 | `ADMIN_PASSWORD` | Yes | Admin inbox password, at least 12 characters |
 | `SESSION_SECRET` | Yes | Random key of at least 32 bytes used to sign admin sessions |
@@ -50,15 +52,15 @@ SMTP is optional. Form submissions are saved to MySQL even when SMTP is not conf
 
 ### What happens on startup
 
-The app validates its admin settings, connects to MySQL, and creates the `inquiries` table if it does not exist. The database user therefore needs permission to create tables. If database configuration or connection fails, startup fails and the error is logged rather than presenting a healthy site with non-working submissions. Form endpoints validate their input and rate limit submissions; the in-memory rate limit resets on app restart. Admin routes require a signed, secure, same-site session cookie.
+The app validates its admin settings, connects to MySQL over certificate-validated TLS, and creates the `inquiries` table if it does not exist. The database user therefore needs permission to create tables. If database configuration or connection fails, startup fails and the error is logged rather than presenting a healthy site with non-working submissions. Form endpoints validate their input and rate limit submissions; the in-memory rate limit resets on app restart. Admin routes require a signed, secure, same-site session cookie.
 
 ### Deployment checklist
 
-1. Create a GoDaddy MySQL database and database user.
+1. Attach the GoDaddy Hosted Database to the app and confirm GoDaddy injects its `DB_*` variables.
 2. Deploy the intended GitHub branch or commit to GoDaddy.
 3. Select Node.js 22.
 4. Configure `npm run build` and `npm start` (or `server/index.js` as the startup file).
-5. Add the required GoDaddy environment variables above; set `SITE_URL=https://vierracare.ca`.
+5. Add `ADMIN_USER`, `ADMIN_PASSWORD`, and `SESSION_SECRET` to the GoDaddy app's private Secrets; set `SITE_URL=https://vierracare.ca`.
 6. Rebuild and restart the Node application.
 7. Check the home page and clean routes such as `/about`, `/contact`, and `/privacy`.
 8. Test Contact Us, Request Care, and Careers submissions, then sign in at `/admin` and verify the inbox.

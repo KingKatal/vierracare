@@ -1,16 +1,51 @@
 # Vierra Care Services
 
-The published Vierra Care Services website is hosted on **GoDaddy Node.js Hosting** at **[https://vierracare.ca](https://vierracare.ca)**. The application targets Node.js 22, serves pre-rendered pages, and runs its forms/admin API with GoDaddy MySQL.
+### Care that feels like home.
 
-## Website and services
+Vierra Care Services provides compassionate in-home support for individuals and families in Red Deer, Alberta, and surrounding communities. Our approach is built around dignity, independence, and peace of mind.
 
-- **Published site:** [https://vierracare.ca](https://vierracare.ca)
-- **Production host:** GoDaddy Node.js Hosting
-- **Runtime:** Node.js 22
-- **Database:** GoDaddy MySQL
-- **Preview builds:** Vercel (`vercel.json`)
+**[Visit Vierra Care Services](https://vierracare.ca)** | **[Request Care](https://vierracare.ca/request)** | **[Contact Us](https://vierracare.ca/contact)**
 
-## Local development
+## Personalized support, where it matters
+
+Every care journey is different. Vierra Care Services makes it easy for families to start a conversation about the support they need and find services that fit their situation.
+
+- Compassionate, person-centred care
+- Support designed around individual routines and preferences
+- Clear contact and request-care options
+- Service delivered across the city and surrounding areas
+
+## Start the conversation
+
+Call **[+1 (403) 877-9886](tel:+14038779886)** or email **[info@vierracare.ca](mailto:info@vierracare.ca)**.
+
+- **Website:** [vierracare.ca](https://vierracare.ca)
+- **Address:** 131 Inglewood Drive, Red Deer, AB T4R 0A5
+- **WhatsApp:** [Message Vierra Care](https://wa.me/14038779886)
+
+## About this website
+
+This repository contains the source code and content for the Vierra Care Services website. The site is built with Node.js and MySQL, provides pre-rendered public pages, and includes validated enquiry forms and a private administrative inbox.
+
+### Main capabilities
+
+- Public pages for services, care requests, careers, FAQs, contact information, and privacy
+- Secure administrator sign-in and enquiry management
+- Form validation and MySQL persistence
+- Search, filtering, status notes, CSV export, and optional SMTP notifications
+- Responsive navigation and mobile-friendly layouts
+- Production deployment for GoDaddy Node.js Hosting
+
+### Technology
+
+- Node.js 22
+- JavaScript
+- MySQL
+- Nodemailer
+- GoDaddy Node.js Hosting
+- Vercel previews
+
+## Development
 
 ```bash
 npm install
@@ -19,38 +54,37 @@ npm test
 npm start
 ```
 
-The server listens on the `PORT` provided by the host, or port `3000` locally. Set `SITE_URL=https://vierracare.ca` when building production pages so canonical links and the sitemap use the published domain. See `.env.example` for application settings; set real values as private environment variables in GoDaddy, not in Git.
+Set environment values according to `.env.example`. Keep database credentials, administrator credentials, session secrets, and SMTP passwords in private environment variables rather than source control.
 
-## GoDaddy deployment
+The server uses `PORT` when provided and defaults to port `3000`. Set `SITE_URL=https://vierracare.ca` for production builds.
 
-Select Node.js 22, run `npm run build`, and start the application with `npm start` (equivalent to `node server/index.js`). Attach the GoDaddy Hosted Database and configure the admin credentials and session secret in the hosting environment. GoDaddy injects the `DB_*` connection settings. On startup, the app verifies the connection and creates the `inquiries` table if needed. Database TLS with certificate verification is enabled by default.
+## Deployment
 
-See [docs/deployment.md](docs/deployment.md) for the complete setup and troubleshooting guide.
+The production site is hosted on **GoDaddy Node.js Hosting** and uses a GoDaddy MySQL database. Database TLS certificate verification is enabled by default.
 
-## Forms and admin inbox
+See [docs/deployment.md](docs/deployment.md) for setup and troubleshooting.
 
-Contact Us, Request Care, and Careers submissions are validated and saved to GoDaddy MySQL. The admin inbox at `/admin` supports sign-in, filters/search, status and notes updates, deletion, and CSV export. Configure SMTP variables to enable email notifications; submissions are still saved if SMTP is not configured.
+## Project structure
 
-## Pages and project structure
-
-The build pre-renders Home, About, Services, Request Care, Careers, FAQ, Contact, Privacy, and a 404 page.
-
-- `config/site.js` — shared business details and address
-- `scripts/build.js` — generates pages and copies public assets into `dist/`
-- `server/index.js` — Node.js HTTP server used by GoDaddy
-- `server/api.js` — form and admin API routes
-- `server/store.js` — GoDaddy MySQL persistence
+- `config/site.js` — shared business details
+- `scripts/build.js` — builds public pages and copies static assets
+- `server/index.js` — Node.js HTTP server
+- `server/api.js` — form and administrator API routes
+- `server/store.js` — MySQL persistence
 - `server/render.js` — page rendering and route metadata
 - `views/` — page templates and shared layout
-- `public/` — CSS, JavaScript, images, fonts, and other static assets
-- `vercel.json` — Vercel static preview configuration
+- `public/` — CSS, JavaScript, images, and fonts
+- `test/` — automated tests
+- `vercel.json` — preview build configuration
 
-Add a page by creating a template under `views/pages/` and registering its route in `PAGES` in `server/render.js`.
+## Updating public information
 
-## Existing inquiries
+Update `config/site.js` to change the business phone, WhatsApp number, email, address, hours, or social links. Content in the page templates under `views/pages/` should be reviewed before publication.
 
-The new GoDaddy database starts with an empty inbox. Existing inquiries stored in the former Netlify Database are not copied automatically; export and securely retain any records you still need before retiring that service.
+## Copyright and usage
 
-## Before changing public details
+Copyright © 2026 Vierra Care Services. All rights reserved.
 
-Update `config/site.js` to change the phone, WhatsApp number, email, address, hours, or social links. Have the privacy policy reviewed for applicable requirements, and only publish client testimonials with permission.
+This repository is public for transparency and collaboration contact, but **no licence to copy, modify, distribute, reuse, or create derivative works is granted**. Access to the source or content does not permit commercial or personal reuse without prior written approval.
+
+See [LICENSE](LICENSE) for the complete terms.

@@ -2,6 +2,9 @@ import { createReadStream } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import path from 'node:path';
+import { handleApiRequest } from './api.js';
+import * as store from './store.js';
+import { SECURITY_HEADERS } from './security.js';
 
 const DIST = path.resolve(import.meta.dirname, '..', 'dist');
 const TYPES = {
@@ -23,7 +26,7 @@ const TYPES = {
 function respond(res, status, body, type = 'text/plain; charset=utf-8') {
   res.writeHead(status, {
     'Content-Type': type,
-    'X-Content-Type-Options': 'nosniff'
+    ...SECURITY_HEADERS
   });
   res.end(body);
 }
@@ -45,7 +48,7 @@ async function notFound(res, method) {
     res.writeHead(404, {
       'Content-Type': TYPES['.html'],
       'Content-Length': info.size,
-      'X-Content-Type-Options': 'nosniff'
+      ...SECURITY_HEADERS
     });
     if (method === 'HEAD') res.end();
     else streamFile(file, res);
@@ -60,6 +63,8 @@ async function notFound(res, method) {
 }
 
 async function serve(req, res) {
+  if (await handleApiRequest(req, res)) return;
+
   if (req.method !== 'GET' && req.method !== 'HEAD') {
     res.setHeader('Allow', 'GET, HEAD');
     respond(res, 405, 'Method not allowed');
@@ -76,13 +81,6 @@ async function serve(req, res) {
 
   if (pathname.includes('\0')) {
     respond(res, 400, 'Bad request');
-    return;
-  }
-
-  if (pathname === '/api' || pathname.startsWith('/api/')) {
-    respond(res, 503, JSON.stringify({
-      error: 'The form and admin API is not configured on this host.'
-    }), TYPES['.json']);
     return;
   }
 
@@ -106,8 +104,7 @@ async function serve(req, res) {
       'Content-Type': TYPES[ext] || 'application/octet-stream',
       'Content-Length': info.size,
       'Cache-Control': ext === '.html' ? 'no-cache' : 'public, max-age=3600',
-      'X-Content-Type-Options': 'nosniff',
-      'Referrer-Policy': 'strict-origin-when-cross-origin'
+      ...SECURITY_HEADERS
     });
 
     if (req.method === 'HEAD') {
@@ -126,11 +123,24 @@ async function serve(req, res) {
   }
 }
 
+const required = ['ADMIN_PASSWORD', 'SESSION_SECRET'];
+const missing = required.filter(key => !process.env[key]);
+if (missing.length) {
+  throw new Error(`Missing application configuration: ${missing.join(', ')}`);
+}
+if (process.env.ADMIN_PASSWORD.length < 12) {
+  throw new Error('ADMIN_PASSWORD must be at least 12 characters long.');
+}
+if (Buffer.byteLength(process.env.SESSION_SECRET) < 32) {
+  throw new Error('SESSION_SECRET must be at least 32 bytes long.');
+}
+
 const port = Number(process.env.PORT || 3000);
 if (!Number.isInteger(port) || port < 1 || port > 65535) {
   throw new Error('PORT must be an integer between 1 and 65535.');
 }
 
+await store.initialize();
 const server = createServer((req, res) => {
   serve(req, res).catch(error => {
     console.error('[request]', error);
@@ -140,5 +150,20 @@ const server = createServer((req, res) => {
 });
 
 server.listen(port, '0.0.0.0', () => {
-  console.log(`Vierra Care serving dist/ on port ${port}`);
+  console.log(`Vierra Care serving dist/ with MySQL APIs on port ${port}`);
 });
+
+async function shutdown() {
+  server.close(async error => {
+    if (error) console.error('[shutdown]', error);
+    try {
+      await store.close();
+    } catch (closeError) {
+      console.error('[shutdown] database close failed', closeError);
+      process.exitCode = 1;
+    }
+  });
+}
+
+process.once('SIGTERM', shutdown);
+process.once('SIGINT', shutdown);

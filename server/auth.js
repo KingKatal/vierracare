@@ -1,17 +1,15 @@
 // Signed-cookie admin session. Set ADMIN_PASSWORD and SESSION_SECRET in the
-// Netlify environment so sessions work across every function instance.
+// GoDaddy application environment.
 import crypto from 'node:crypto';
 
-const SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
+const SECRET = process.env.SESSION_SECRET || '';
 if (!process.env.SESSION_SECRET) {
-  console.warn('[auth] SESSION_SECRET is not set — admin sessions will reset on every cold start. Set it in your Netlify environment variables.');
+  console.warn('[auth] SESSION_SECRET is not set — admin sessions are disabled.');
 }
 
-// Without ADMIN_PASSWORD, admin sign-in is disabled rather than falling back to
-// a temporary password that would differ between function instances.
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD;
 if (!ADMIN_PASSWORD) {
-  console.warn('[auth] ADMIN_PASSWORD is not set — admin sign-in is disabled. Set it in your Netlify environment variables.');
+  console.warn('[auth] ADMIN_PASSWORD is not set — admin sign-in is disabled.');
 }
 const ADMIN_USER = process.env.ADMIN_USER || 'admin';
 
@@ -26,12 +24,13 @@ const COOKIE = 'vierra_admin';
 const TTL = 1000 * 60 * 60 * 8; // 8 hours
 
 export function check(user, pass) {
-  if (!ADMIN_PASSWORD) return false;
+  if (!ADMIN_PASSWORD || !SECRET) return false;
   return eq(user, ADMIN_USER) & eq(pass, ADMIN_PASSWORD) ? true : false;
 }
 
 // Returns a Set-Cookie header value for a fresh session.
 export function issue() {
+  if (!SECRET || !ADMIN_PASSWORD) throw new Error('Admin authentication is not configured.');
   const body = Buffer.from(JSON.stringify({ u: ADMIN_USER, exp: Date.now() + TTL })).toString('base64url');
   return `${COOKIE}=${body}.${sign(body)}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${TTL / 1000}; Secure`;
 }
@@ -40,9 +39,16 @@ export function clear() {
 }
 
 export function valid(req) {
-  const raw = (req.headers.get('cookie') || '').split(';').map(s => s.trim()).find(s => s.startsWith(COOKIE + '='));
+  const headers = req.headers;
+  const cookie = typeof headers?.get === 'function' ? headers.get('cookie') : headers?.cookie;
+  const raw = (cookie || '').split(';').map(s => s.trim()).find(s => s.startsWith(COOKIE + '='));
   if (!raw) return false;
   const [body, sig] = raw.slice(COOKIE.length + 1).split('.');
   if (!body || !sig || !eq(sig, sign(body))) return false;
-  try { return JSON.parse(Buffer.from(body, 'base64url').toString()).exp > Date.now(); } catch { return false; }
+  try {
+    const session = JSON.parse(Buffer.from(body, 'base64url').toString());
+    return session.u === ADMIN_USER && session.exp > Date.now();
+  } catch {
+    return false;
+  }
 }

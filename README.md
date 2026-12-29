@@ -23,7 +23,7 @@ The server listens on the `PORT` provided by the host, or port `3000` locally. S
 
 ## GoDaddy deployment
 
-Select Node.js 22, run `npm run build`, and start the application with `npm start` (equivalent to `node server/index.js`). Create a MySQL database in GoDaddy and configure its connection details, the admin credentials, and session secret in the hosting environment. On startup, the app verifies the connection and creates the `inquiries` table if needed.
+Select Node.js 22, run `npm run build`, and start the application with `npm start` (equivalent to `node server/index.js`). Attach the GoDaddy Hosted Database and configure the admin credentials and session secret in the hosting environment. GoDaddy injects the `DB_*` connection settings. On startup, the app verifies the connection and creates the `inquiries` table if needed. Database TLS with certificate verification is enabled by default.
 
 See [docs/deployment.md](docs/deployment.md) for the complete setup and troubleshooting guide.
 

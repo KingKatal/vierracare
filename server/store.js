@@ -1,27 +1,42 @@
 import mysql from 'mysql2/promise';
 
-const required = ['DB_HOST', 'DB_NAME', 'DB_USER', 'DB_PASSWORD'];
 let pool;
 
-function connectionPool() {
-  if (pool) return pool;
-  const missing = required.filter(key => !process.env[key]);
+export function poolConfig(env = process.env) {
+  const required = ['DB_HOST', 'DB_NAME', 'DB_USER', 'DB_PASSWORD'];
+  const missing = required.filter(key => !env[key]);
   if (missing.length) {
     throw new Error(`Missing database configuration: ${missing.join(', ')}`);
   }
-  pool = mysql.createPool({
-    host: process.env.DB_HOST,
-    port: Number(process.env.DB_PORT || 3306),
-    user: process.env.DB_USER,
-    password: process.env.DB_PASSWORD,
-    database: process.env.DB_NAME,
+  const port = Number(env.DB_PORT || 3306);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) {
+    throw new Error('DB_PORT must be an integer between 1 and 65535.');
+  }
+  const ssl = env.DB_SSL === 'false'
+    ? undefined
+    : {
+        rejectUnauthorized: true,
+        ...(env.DB_SSL_CA ? { ca: env.DB_SSL_CA } : {})
+      };
+  return {
+    host: env.DB_HOST,
+    port,
+    user: env.DB_USER,
+    password: env.DB_PASSWORD,
+    database: env.DB_NAME,
     waitForConnections: true,
     connectionLimit: 5,
     queueLimit: 0,
     charset: 'utf8mb4',
     timezone: 'Z',
-    connectTimeout: 10_000
-  });
+    connectTimeout: 10_000,
+    ssl
+  };
+}
+
+function connectionPool() {
+  if (pool) return pool;
+  pool = mysql.createPool(poolConfig());
   return pool;
 }
 

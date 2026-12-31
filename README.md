@@ -33,6 +33,7 @@ This repository contains the source code and content for the Vierra Care Service
 - Secure administrator sign-in and enquiry management
 - Form validation and MySQL persistence
 - Search, filtering, status notes, CSV export, and optional SMTP notifications
+- Optional Telegram and browser push alerts with direct links to the protected inbox
 - Responsive navigation and mobile-friendly layouts
 - Production deployment for GoDaddy Node.js Hosting
 

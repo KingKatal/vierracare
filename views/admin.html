@@ -23,22 +23,18 @@
 
 <section id="dash" hidden>
   <header class="a-top">
-    <div class="a-brand"><img src="/img/logo-mark.png" alt="" width="36" height="36"><b>Vierra</b><small>Inbox</small></div>
-    <div class="a-actions">
+    <div class="a-brand"><img src="/img/logo-mark.png" alt="" width="36" height="36"><div><b>Vierra</b><small>Care team inbox</small></div></div>
+    <nav class="a-actions" aria-label="Dashboard navigation">
+      <button class="btn btn-ghost" id="enable-alerts" type="button">Enable browser alerts</button>
       <a class="btn btn-ghost" href="/api/admin/export.csv">Export CSV</a>
       <a class="btn btn-ghost" href="/" target="_blank" rel="noopener">View site</a>
       <button class="btn" id="logout">Sign out</button>
-    </div>
+    </nav>
   </header>
   <main class="a-main">
-    <div class="a-stats" id="stats"></div>
+    <div class="a-heading"><div><p class="a-eyebrow">Care team workspace</p><h1>Your inbox</h1><p>New enquiries, organized in one place.</p></div><span class="a-live"><i></i> Live updates</span></div>
+    <div class="a-stats" id="stats" aria-label="Inbox categories"></div>
     <div class="a-bar">
-      <div class="a-tabs" id="tabs">
-        <button data-type="" class="on">All</button>
-        <button data-type="care_request">Care requests</button>
-        <button data-type="contact">Messages</button>
-        <button data-type="application">Applications</button>
-      </div>
       <select id="status"><option value="">Any status</option><option value="new">New</option><option value="in_progress">In progress</option><option value="done">Done</option></select>
       <input id="q" type="search" placeholder="Search name, phone, email, text…">
     </div>

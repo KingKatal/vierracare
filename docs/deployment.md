@@ -50,6 +50,23 @@ Set these GoDaddy environment variables to send notifications when forms are sub
 
 SMTP is optional. Form submissions are saved to MySQL even when SMTP is not configured.
 
+### Telegram and browser push alerts
+
+Telegram and browser push are optional and do not block form submissions if a provider is unavailable.
+
+1. Create a Telegram bot with [@BotFather](https://t.me/BotFather), then obtain the bot token and the destination chat ID. Start a private chat with the bot (or add it to the target group) so it can deliver alerts.
+2. Set `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` in GoDaddy's private application settings.
+3. Generate one VAPID key pair locally:
+
+   ```bash
+   node -e "console.log(JSON.stringify(require('web-push').generateVAPIDKeys()))"
+   ```
+
+4. Set the generated `publicKey` and `privateKey` as `WEB_PUSH_PUBLIC_KEY` and `WEB_PUSH_PRIVATE_KEY` in GoDaddy. Also set `WEB_PUSH_CONTACT` to a monitored email address. Never commit the private key or Telegram token.
+5. Rebuild and restart. Sign in at `/admin` on each phone or browser and select **Enable browser alerts**. The browser asks for notification permission once.
+
+Alerts contain only the inquiry category and a link to the protected admin inbox, not the person's phone number or care details. Telegram notifications work when the dashboard is closed; browser push requires HTTPS and a browser that supports the Push API. The database user needs permission to create the `admin_push_subscriptions` table. Push subscriptions are saved there and removed automatically when a browser endpoint expires.
+
 ### What happens on startup
 
 The app validates its admin settings, connects to MySQL over certificate-validated TLS, and creates the `inquiries` table if it does not exist. The database user therefore needs permission to create tables. If database configuration or connection fails, startup fails and the error is logged rather than presenting a healthy site with non-working submissions. Form endpoints validate their input and rate limit submissions; the in-memory rate limit resets on app restart. Admin routes require a signed, secure, same-site session cookie.

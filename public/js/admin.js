@@ -4,6 +4,9 @@
   const TYPE = { care_request: 'Care request', contact: 'Message', application: 'Application' };
   const ST = { new: 'New', in_progress: 'In progress', done: 'Done' };
   const state = { type: '', status: '', q: '' };
+  let previousStats = {};
+  let pushRegistration;
+  let pushEnabled = false;
   const api = (u, o = {}) => fetch(u, { headers: { 'Content-Type': 'application/json' }, ...o }).then(async r => {
     if (r.status === 401) { show(false); throw new Error('auth'); }
     const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'Error'); return j;
@@ -19,25 +22,112 @@
   });
   $('#logout').onclick = async () => { await api('/api/admin/logout', { method: 'POST' }).catch(() => {}); show(false); };
 
-  $('#tabs').addEventListener('click', e => {
-    const b = e.target.closest('button'); if (!b) return;
-    state.type = b.dataset.type; [...$('#tabs').children].forEach(x => x.classList.toggle('on', x === b)); load();
+  $('#stats').addEventListener('click', e => {
+    const card = e.target.closest('[data-filter]');
+    if (!card) return;
+    state.type = card.dataset.type || '';
+    state.status = card.dataset.status || '';
+    $('#status').value = state.status;
+    load();
   });
   $('#status').onchange = e => { state.status = e.target.value; load(); };
   let t; $('#q').oninput = e => { clearTimeout(t); t = setTimeout(() => { state.q = e.target.value; load(); }, 250); };
 
+  $('#enable-alerts').addEventListener('click', enablePush);
+
   const fmt = iso => new Date(iso).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
   const label = k => k.replace(/([A-Z])/g, ' $1').replace(/^./, c => c.toUpperCase());
+
+  function animateNumber(element, from, to) {
+    if (from === to) { element.textContent = String(to); return; }
+    const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduceMotion) { element.textContent = String(to); return; }
+    const started = performance.now();
+    const duration = 550;
+    const frame = now => {
+      const progress = Math.min((now - started) / duration, 1);
+      const eased = 1 - (1 - progress) ** 3;
+      element.textContent = String(Math.round(from + (to - from) * eased));
+      if (progress < 1) requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  }
+
+  function statsCard(label, value, type = '', status = '') {
+    const key = `${type}:${status}:${label}`;
+    const previous = previousStats[key] ?? value;
+    previousStats[key] = value;
+    const selected = state.type === type && state.status === status;
+    return `<button class="a-stat ${label === 'New' ? 'hot' : ''} ${selected ? 'selected' : ''}" type="button"
+        data-filter data-type="${type}" data-status="${status}" aria-pressed="${selected}">
+      <span class="a-stat-label">${esc(label)}</span><b data-count="${key}" data-from="${previous}">${value}</b>
+      <span class="a-stat-hint">View inbox <span aria-hidden="true">→</span></span>
+    </button>`;
+  }
 
   async function load() {
     try {
       const qs = new URLSearchParams(Object.fromEntries(Object.entries(state).filter(([, v]) => v)));
       const { stats, items } = await api('/api/admin/inquiries?' + qs);
-      $('#stats').innerHTML = [['New', stats.new, 1], ['Care requests', stats.care_request], ['Messages', stats.contact], ['Applications', stats.application], ['All time', stats.total]]
-        .map(([l, n, hot]) => `<div class="a-stat ${hot ? 'hot' : ''}"><b>${n}</b><span>${l}</span></div>`).join('');
+      $('#stats').innerHTML = [
+        statsCard('All inbox', stats.total),
+        statsCard('New', stats.new, '', 'new'),
+        statsCard('Care requests', stats.care_request, 'care_request'),
+        statsCard('Messages', stats.contact, 'contact'),
+        statsCard('Applications', stats.application, 'application')
+      ].join('');
+      document.querySelectorAll('#stats [data-count]').forEach(element => {
+        animateNumber(element, Number(element.dataset.from), Number(element.textContent));
+      });
       $('#list').innerHTML = items.length ? items.map(row).join('') : '<div class="a-empty">Nothing here yet. New requests will appear as soon as they arrive.</div>';
+      openLinkedInquiry();
     } catch (e) { if (e.message !== 'auth') console.error(e); }
   }
+
+  function openLinkedInquiry() {
+    const match = location.hash.match(/^#inquiry-(\d+)$/);
+    if (!match) return;
+    const item = $(`[data-id="${match[1]}"]`);
+    if (!item) return;
+    item.classList.add('open');
+    const behavior = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+    requestAnimationFrame(() => item.scrollIntoView({ behavior, block: 'center' }));
+  }
+
+  function openInboxLink(value) {
+    let target;
+    try {
+      target = new URL(value, location.origin);
+    } catch {
+      return;
+    }
+    if (target.origin !== location.origin ||
+        !['/admin', '/admin.html'].includes(target.pathname) ||
+        !/^#inquiry-\d+$/.test(target.hash)) return;
+    if (location.hash !== target.hash) {
+      location.hash = target.hash;
+      return;
+    }
+    state.type = '';
+    state.status = '';
+    state.q = '';
+    $('#status').value = '';
+    $('#q').value = '';
+    load();
+  }
+
+  window.addEventListener('hashchange', () => {
+    if ($('#dash').hidden) return;
+    state.type = '';
+    state.status = '';
+    state.q = '';
+    $('#status').value = '';
+    $('#q').value = '';
+    load();
+  });
+  navigator.serviceWorker?.addEventListener('message', event => {
+    if (event.data?.type === 'open-inbox') openInboxLink(event.data.url);
+  });
 
   function row(r) {
     const p = Object.entries(r.payload).filter(([, v]) => v !== '' && !(Array.isArray(v) && !v.length))
@@ -66,6 +156,74 @@
     if (act === 'del' && confirm('Delete this entry permanently?')) { await api('/api/admin/inquiries/' + id, { method: 'DELETE' }); load(); }
   });
 
-  api('/api/admin/me').then(r => { show(r.signedIn); if (r.signedIn) load(); }).catch(() => show(false));
-  setInterval(() => { if (!$('#dash').hidden && document.visibilityState === 'visible') load(); }, 60000);
+  function decodeKey(value) {
+    const padding = '='.repeat((4 - value.length % 4) % 4);
+    return Uint8Array.from(atob((value + padding).replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+  }
+
+  async function configurePush() {
+    const button = $('#enable-alerts');
+    if (!('serviceWorker' in navigator) || !('PushManager' in window) || !window.isSecureContext) {
+      button.hidden = true;
+      return;
+    }
+    try {
+      const config = await api('/api/admin/push/config');
+      if (!config.enabled) {
+        button.textContent = 'Alerts not configured';
+        button.disabled = true;
+        return;
+      }
+      pushEnabled = true;
+      pushRegistration = await navigator.serviceWorker.register('/service-worker.js');
+      const existing = await pushRegistration.pushManager.getSubscription();
+      if (existing) {
+        await api('/api/admin/push/subscriptions', {
+          method: 'POST',
+          body: JSON.stringify(existing)
+        });
+        button.textContent = 'Browser alerts on';
+        button.classList.add('enabled');
+      }
+    } catch (error) {
+      console.error('[push] setup failed:', error);
+    }
+  }
+
+  async function enablePush() {
+    const button = $('#enable-alerts');
+    if (!pushEnabled || !pushRegistration) return;
+    button.disabled = true;
+    try {
+      const permission = await Notification.requestPermission();
+      if (permission !== 'granted') {
+        button.textContent = permission === 'denied' ? 'Alerts blocked in browser' : 'Enable browser alerts';
+        return;
+      }
+      const config = await api('/api/admin/push/config');
+      const subscription = await pushRegistration.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: decodeKey(config.publicKey)
+      });
+      await api('/api/admin/push/subscriptions', {
+        method: 'POST',
+        body: JSON.stringify(subscription)
+      });
+      button.textContent = 'Browser alerts on';
+      button.classList.add('enabled');
+    } catch (error) {
+      console.error('[push] subscription failed:', error);
+      button.textContent = 'Could not enable alerts';
+      button.disabled = false;
+    }
+  }
+
+  api('/api/admin/me').then(async r => {
+    show(r.signedIn);
+    if (r.signedIn) {
+      await configurePush();
+      load();
+    }
+  }).catch(() => show(false));
+  setInterval(() => { if (!$('#dash').hidden && document.visibilityState === 'visible') load(); }, 20000);
 })();

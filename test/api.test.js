@@ -27,7 +27,10 @@ function response() {
 }
 
 function dependencies() {
-  const calls = { added: [], notified: [], updates: [], removals: [] };
+  const calls = {
+    added: [], notified: [], updates: [], removals: [],
+    pushSubscriptions: [], removedPushSubscriptions: []
+  };
   return {
     calls,
     store: {
@@ -46,6 +49,12 @@ function dependencies() {
       },
       async remove(id) {
         calls.removals.push(id);
+      },
+      async addPushSubscription(subscription) {
+        calls.pushSubscriptions.push(subscription);
+      },
+      async removePushSubscription(endpoint) {
+        calls.removedPushSubscriptions.push(endpoint);
       }
     },
     auth: {
@@ -235,6 +244,44 @@ test('admin inbox requires a session and CSV export neutralizes formulas', async
   assert.equal(csv.status, 200);
   assert.match(csv.body, /"'=2\+2"/);
   assert.match(csv.headers['Content-Type'], /text\/csv/);
+});
+
+test('browser push settings and subscriptions require an admin session', async () => {
+  const deps = dependencies();
+  deps.push = { configured: true, publicKey: 'public-vapid-key' };
+
+  const unauthenticated = await callApi({
+    method: 'GET',
+    url: '/api/admin/push/config'
+  }, deps);
+  assert.equal(unauthenticated.res.status, 401);
+
+  const config = await callApi({
+    method: 'GET',
+    url: '/api/admin/push/config',
+    headers: { cookie: 'session=valid' }
+  }, deps);
+  assert.equal(config.res.status, 200);
+  assert.deepEqual(config.body, { enabled: true, publicKey: 'public-vapid-key' });
+
+  const subscription = {
+    endpoint: 'https://push.example.com/send/endpoint',
+    keys: { p256dh: 'public-key_123', auth: 'auth-key_123' }
+  };
+  const saved = await callApi({
+    url: '/api/admin/push/subscriptions',
+    body: subscription,
+    headers: { cookie: 'session=valid' }
+  }, deps);
+  assert.equal(saved.res.status, 200);
+  assert.deepEqual(deps.calls.pushSubscriptions, [subscription]);
+
+  const invalid = await callApi({
+    url: '/api/admin/push/subscriptions',
+    body: { ...subscription, endpoint: 'http://127.0.0.1/private' },
+    headers: { cookie: 'session=valid' }
+  }, deps);
+  assert.equal(invalid.res.status, 400);
 });
 
 async function handleCsv(deps) {

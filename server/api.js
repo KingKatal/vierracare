@@ -2,6 +2,7 @@ import * as auth from './auth.js';
 import { notify } from './mailer.js';
 import { badRequest, clean, EMAIL, PHONE, readJson } from './validate.js';
 import * as store from './store.js';
+import * as pushNotifications from './push.js';
 import { SECURITY_HEADERS } from './security.js';
 
 const SERVICES = [
@@ -157,7 +158,7 @@ function csvCell(value) {
 }
 
 async function adminRequest(req, res, url, dependencies) {
-  const { auth: session, store: inquiries } = dependencies;
+  const { auth: session, store: inquiries, push = pushNotifications } = dependencies;
   const { pathname, searchParams } = url;
   const route = pathname.replace(/^\/api\/admin/, '') || '/';
   if (route === '/logout' && req.method === 'POST') {
@@ -183,6 +184,47 @@ async function adminRequest(req, res, url, dependencies) {
   }
   if (!session.valid(req)) {
     json(res, 401, { error: 'Not signed in.' });
+    return;
+  }
+  if (route === '/push/config' && req.method === 'GET') {
+    json(res, 200, { enabled: push.configured, publicKey: push.publicKey || '' });
+    return;
+  }
+  if (route === '/push/subscriptions' && req.method === 'POST') {
+    if (!push.configured) {
+      json(res, 503, { error: 'Browser alerts are not configured on this server.' });
+      return;
+    }
+    const subscription = await readJson(req);
+    let endpoint;
+    try {
+      endpoint = new URL(subscription.endpoint);
+    } catch {
+      throw badRequest('That browser subscription is not valid.');
+    }
+    if (endpoint.protocol !== 'https:' || endpoint.username || endpoint.password ||
+        endpoint.href.length > 2048 ||
+        !/^[A-Za-z0-9_-]+$/.test(subscription.keys?.p256dh || '') ||
+        !/^[A-Za-z0-9_-]+$/.test(subscription.keys?.auth || '')) {
+      throw badRequest('That browser subscription is not valid.');
+    }
+    await inquiries.addPushSubscription(subscription);
+    json(res, 200, { ok: true });
+    return;
+  }
+  if (route === '/push/subscriptions' && req.method === 'DELETE') {
+    const body = await readJson(req);
+    let endpoint;
+    try {
+      endpoint = new URL(body.endpoint);
+    } catch {
+      throw badRequest('That browser subscription is not valid.');
+    }
+    if (endpoint.protocol !== 'https:' || endpoint.username || endpoint.password) {
+      throw badRequest('That browser subscription is not valid.');
+    }
+    await inquiries.removePushSubscription(endpoint.href);
+    json(res, 200, { ok: true });
     return;
   }
   if (route === '/inquiries' && req.method === 'GET') {

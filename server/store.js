@@ -1,4 +1,5 @@
 import mysql from 'mysql2/promise';
+import { createHash } from 'node:crypto';
 
 let pool;
 
@@ -59,6 +60,43 @@ export async function initialize() {
       KEY idx_inquiries_created (created_at)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
   `);
+  await connectionPool().query(`
+    CREATE TABLE IF NOT EXISTS admin_push_subscriptions (
+      endpoint_hash CHAR(64) NOT NULL,
+      endpoint TEXT NOT NULL,
+      subscription JSON NOT NULL,
+      created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      PRIMARY KEY (endpoint_hash)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `);
+}
+
+const endpointHash = endpoint => createHash('sha256').update(endpoint).digest('hex');
+
+export async function addPushSubscription(subscription) {
+  const endpoint = new URL(subscription.endpoint).href;
+  await connectionPool().execute(
+    `INSERT INTO admin_push_subscriptions (endpoint_hash, endpoint, subscription)
+     VALUES (?, ?, ?)
+     ON DUPLICATE KEY UPDATE endpoint = VALUES(endpoint), subscription = VALUES(subscription)`,
+    [endpointHash(endpoint), endpoint, JSON.stringify(subscription)]
+  );
+}
+
+export async function listPushSubscriptions() {
+  const [rows] = await connectionPool().query(
+    'SELECT subscription FROM admin_push_subscriptions'
+  );
+  return rows.map(row => typeof row.subscription === 'string'
+    ? JSON.parse(row.subscription)
+    : row.subscription);
+}
+
+export async function removePushSubscription(endpoint) {
+  await connectionPool().execute(
+    'DELETE FROM admin_push_subscriptions WHERE endpoint_hash = ?',
+    [endpointHash(new URL(endpoint).href)]
+  );
 }
 
 export async function add(row) {
